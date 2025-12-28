@@ -16,26 +16,29 @@ from hepqpr.qallse.qallse_d0 import QallseD0
 
 model_path = "models/mlp_doublets_model1010_cpu.pkl"
 trackml_path = "train_100_events"
-#trackml_path = "train_1"
-events = [1061,1062,1063,1064,1065]
+# trackml_path = "train_1"
+events = [1061, 1062, 1063, 1064, 1065]
 dss = [100]
 
 threshold = 0.1
 batch_size = 100_000
 
-solver = 'neal'
+solver = "neal"
 solver_config = dict()
 
 output_path = "results"
 os.makedirs(output_path, exist_ok=True)
 dump_config = dict(
     xplets_kwargs=dict(),  # use json or "pickle"
-    qubo_kwargs=dict(w_marker=None, c_marker=None)  # save the real coefficients VS generic placeholders
+    qubo_kwargs=dict(
+        w_marker=None, c_marker=None
+    ),  # save the real coefficients VS generic placeholders
 )
 
 # ====================================
 # Create lightweight dataset
 # ====================================
+
 
 def create_dataset_light(
     input_path: str,
@@ -44,9 +47,9 @@ def create_dataset_light(
     high_pt_cut: float = 1.0,
     random_seed=None,
     double_hits_ok: bool = False,
-    cut_double_hits = False,
-    save_dataset = False
-) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    cut_double_hits=False,
+    save_dataset=False,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
     轻量级事件采样函数：从 TrackML 格式的 hits/truth/particles 文件中抽样生成子数据集。
 
@@ -68,7 +71,7 @@ def create_dataset_light(
     random.seed(random_seed)
 
     # ---------- Load data ----------
-    
+
     if cut_double_hits:
         hits = pd.read_csv("hits_cleaned.csv").set_index("hit_id")
     else:
@@ -81,8 +84,8 @@ def create_dataset_light(
     print(f"Loaded {len(df)} hits from {input_path}.")
 
     # ---------- Filter barrel hits ----------
-    #df = df[hits["volume_id"].isin(BARREL_VOLUME_IDS)]
-    df = df[df['volume_id'].isin(BARREL_VOLUME_IDS)]
+    # df = df[hits["volume_id"].isin(BARREL_VOLUME_IDS)]
+    df = df[df["volume_id"].isin(BARREL_VOLUME_IDS)]
     print(f"Filtered hits from barrel. Remaining hits: {len(df)}.")
 
     # ---------- Separate noise / signal ----------
@@ -94,7 +97,9 @@ def create_dataset_light(
 
     # ---------- Sample tracks ----------
     num_tracks = int(df["particle_id"].nunique() * density)
-    sampled_particle_ids = random.sample(df["particle_id"].unique().tolist(), num_tracks)
+    sampled_particle_ids = random.sample(
+        df["particle_id"].unique().tolist(), num_tracks
+    )
     df = df[df["particle_id"].isin(sampled_particle_ids)]
 
     # ---------- Sample noise ----------
@@ -116,37 +121,46 @@ def create_dataset_light(
     if min_hits_per_track > 0:
         if double_hits_ok:
             # 只取需要的列
-            volume_layer = new_hits[["volume_id","layer_id"]]
+            volume_layer = new_hits[["volume_id", "layer_id"]]
 
             # 索引是 hit_id，可以直接 join
             new_truth = new_truth.join(volume_layer, how="left")
 
             # 统计每个粒子经过的不同 (volume_id, layer_id) 层数
-            cross_layer_count = new_truth.drop_duplicates(["particle_id","volume_id","layer_id"]).groupby("particle_id").size()
-            short_particles = cross_layer_count[cross_layer_count < min_hits_per_track].index
+            cross_layer_count = (
+                new_truth.drop_duplicates(["particle_id", "volume_id", "layer_id"])
+                .groupby("particle_id")
+                .size()
+            )
+            short_particles = cross_layer_count[
+                cross_layer_count < min_hits_per_track
+            ].index
 
             # 将短轨迹权重置为 0
             new_truth.loc[new_truth["particle_id"].isin(short_particles), "weight"] = 0
         else:
-            short_tracks = new_truth.groupby("particle_id").filter(lambda g: len(g) < min_hits_per_track)
+            short_tracks = new_truth.groupby("particle_id").filter(
+                lambda g: len(g) < min_hits_per_track
+            )
             new_truth.loc[short_tracks.index, "weight"] = 0
 
     new_truth["weight"] = new_truth["weight"] / new_truth["weight"].sum()
     if save_dataset:
-            output_path  = "save_dataset/hits.csv"
-            new_hits.reset_index().to_csv(output_path, index=False)
-            #new_truth.to_csv(output_path + '-truth.csv', index=False)
-            #new_particles.to_csv(output_path + '-particles.csv', index=False)
+        output_path = "save_dataset/hits.csv"
+        new_hits.reset_index().to_csv(output_path, index=False)
+        # new_truth.to_csv(output_path + '-truth.csv', index=False)
+        # new_particles.to_csv(output_path + '-particles.csv', index=False)
     return (
         new_hits.reset_index(),
         new_truth.reset_index(),
         new_particles.reset_index(),
     )
 
+
 # ================================
 # ML FILTER FUNCTION
 # ================================
-def xgb_gpu_batch_predict(model, X, feature_names,batch_size=100_000, threshold=0.5):
+def xgb_gpu_batch_predict(model, X, feature_names, batch_size=100_000, threshold=0.5):
     """
     对大规模数据进行 XGBoost GPU 批量推理
     """
@@ -154,8 +168,10 @@ def xgb_gpu_batch_predict(model, X, feature_names,batch_size=100_000, threshold=
     y_pred_list = []
 
     for i in range(0, n_samples, batch_size):
-        batch_X = X.iloc[i:i+batch_size] if hasattr(X, "iloc") else X[i:i+batch_size]
-        dmat = xgb.DMatrix(batch_X,feature_names=feature_names)  # 不使用 device 参数
+        batch_X = (
+            X.iloc[i : i + batch_size] if hasattr(X, "iloc") else X[i : i + batch_size]
+        )
+        dmat = xgb.DMatrix(batch_X, feature_names=feature_names)  # 不使用 device 参数
 
         # XGBClassifier 或 Booster
         if isinstance(model, xgb.XGBClassifier):
@@ -174,6 +190,7 @@ def xgb_gpu_batch_predict(model, X, feature_names,batch_size=100_000, threshold=
 # FAST BUILD CANDIDATES
 # ====================================
 
+
 def build_candidates_with_model(model, doublets_df, hits_df, threshold, batch_size):
     """
     MLP + sklearn Pipeline inference
@@ -182,78 +199,80 @@ def build_candidates_with_model(model, doublets_df, hits_df, threshold, batch_si
     # -------------------------------------------------
     # 1) merge hit coordinates
     # -------------------------------------------------
-    hits_start = hits_df.rename(columns={
-        'hit_id': 'start',
-        'x': 'start_x',
-        'y': 'start_y',
-        'z': 'start_z'
-    })
+    hits_start = hits_df.rename(
+        columns={"hit_id": "start", "x": "start_x", "y": "start_y", "z": "start_z"}
+    )
 
-    hits_end = hits_df.rename(columns={
-        'hit_id': 'end',
-        'x': 'end_x',
-        'y': 'end_y',
-        'z': 'end_z'
-    })
+    hits_end = hits_df.rename(
+        columns={"hit_id": "end", "x": "end_x", "y": "end_y", "z": "end_z"}
+    )
 
     doublets_df = doublets_df.merge(
-        hits_start[['start','start_x','start_y','start_z']],
-        on='start', how='left'
+        hits_start[["start", "start_x", "start_y", "start_z"]], on="start", how="left"
     )
     doublets_df = doublets_df.merge(
-        hits_end[['end','end_x','end_y','end_z']],
-        on='end', how='left'
+        hits_end[["end", "end_x", "end_y", "end_z"]], on="end", how="left"
     )
 
     doublets_df.dropna(
-        subset=['start_x','start_y','start_z','end_x','end_y','end_z'],
-        inplace=True
+        subset=["start_x", "start_y", "start_z", "end_x", "end_y", "end_z"],
+        inplace=True,
     )
 
     # -------------------------------------------------
     # 2) feature construction (numpy)
     # -------------------------------------------------
-    sx = doublets_df['start_x'].values
-    sy = doublets_df['start_y'].values
-    sz = doublets_df['start_z'].values
-    ex = doublets_df['end_x'].values
-    ey = doublets_df['end_y'].values
-    ez = doublets_df['end_z'].values
+    sx = doublets_df["start_x"].values
+    sy = doublets_df["start_y"].values
+    sz = doublets_df["start_z"].values
+    ex = doublets_df["end_x"].values
+    ey = doublets_df["end_y"].values
+    ez = doublets_df["end_z"].values
 
     dx = ex - sx
     dy = ey - sy
     dz = ez - sz
 
-    r1 = np.sqrt(sx*sx + sy*sy)
-    r2 = np.sqrt(ex*ex + ey*ey)
+    r1 = np.sqrt(sx * sx + sy * sy)
+    r2 = np.sqrt(ex * ex + ey * ey)
 
     drz = dz / (r2 - r1 + 1e-6)
     dphi = np.arctan2(ey, ex) - np.arctan2(sy, sx)
     dtheta = np.arctan2(r2, ez) - np.arctan2(r1, sz)
 
-    distance = np.sqrt(dx*dx + dy*dy + dz*dz)
+    distance = np.sqrt(dx * dx + dy * dy + dz * dz)
     length_ratio = r2 / (r1 + 1e-6)
 
     # -------------------------------------------------
     # 3) DataFrame + feature names（非常重要）
     # -------------------------------------------------
     feature_cols = [
-        "dx","dy","dz","r1","r2",
-        "drz","dphi","dtheta","distance","length_ratio"
+        "dx",
+        "dy",
+        "dz",
+        "r1",
+        "r2",
+        "drz",
+        "dphi",
+        "dtheta",
+        "distance",
+        "length_ratio",
     ]
 
-    X_df = pd.DataFrame({
-        "dx": dx,
-        "dy": dy,
-        "dz": dz,
-        "r1": r1,
-        "r2": r2,
-        "drz": drz,
-        "dphi": dphi,
-        "dtheta": dtheta,
-        "distance": distance,
-        "length_ratio": length_ratio
-    })
+    X_df = pd.DataFrame(
+        {
+            "dx": dx,
+            "dy": dy,
+            "dz": dz,
+            "r1": r1,
+            "r2": r2,
+            "drz": drz,
+            "dphi": dphi,
+            "dtheta": dtheta,
+            "distance": distance,
+            "length_ratio": length_ratio,
+        }
+    )
 
     # -------------------------------------------------
     # 4) MLP / Pipeline inference（自动 StandardScaler）
@@ -270,33 +289,42 @@ def build_candidates_with_model(model, doublets_df, hits_df, threshold, batch_si
     # -------------------------------------------------
     # 5) filter doublets
     # -------------------------------------------------
-    mask = (y_pred == 1)
-    candidate_doublets = doublets_df.loc[mask, ['start', 'end']].reset_index(drop=True)
+    mask = y_pred == 1
+    candidate_doublets = doublets_df.loc[mask, ["start", "end"]].reset_index(drop=True)
 
-    print(f"✅ Selected {len(candidate_doublets)} candidate doublets (threshold={threshold})")
+    print(
+        f"✅ Selected {len(candidate_doublets)} candidate doublets (threshold={threshold})"
+    )
     return candidate_doublets
 
 
-
-def run_one(event, ds, model,dump_qubo = False,plot_tracks = False,save_doublets=False):
-
-    hits_path = os.path.join(trackml_path, f'event{event:09d}')
+def run_one(event, ds, model, dump_qubo=False, plot_tracks=False, save_doublets=False):
+    hits_path = os.path.join(trackml_path, f"event{event:09d}")
 
     # Step 1: dataset
     t0 = time.time()
-    hits_df, truth_df, particles_df = create_dataset_light(hits_path, density=ds/100,random_seed=20251010,double_hits_ok=False,cut_double_hits=False,save_dataset=False)
+    hits_df, truth_df, particles_df = create_dataset_light(
+        hits_path,
+        density=ds / 100,
+        random_seed=20251010,
+        double_hits_ok=False,
+        cut_double_hits=False,
+        save_dataset=False,
+    )
     t1 = time.time()
 
     # Step 2: doublets
     doublets_df = generate_doublets(hits=hits_df)
-    #doublets_df = pd.read_csv("triplets_to_doublets.csv")
+    # doublets_df = pd.read_csv("triplets_to_doublets.csv")
     t2 = time.time()
     if save_doublets:
         output_path = "save_dataset/pre_doublets.csv"
         doublets_df.to_csv(output_path, index=False)
 
     # Step 3: ML filtering
-    candidate_doublets = build_candidates_with_model(model, doublets_df, hits_df, threshold, batch_size)
+    candidate_doublets = build_candidates_with_model(
+        model, doublets_df, hits_df, threshold, batch_size
+    )
     t3 = time.time()
 
     if save_doublets:
@@ -309,20 +337,20 @@ def run_one(event, ds, model,dump_qubo = False,plot_tracks = False,save_doublets
     model_q.build_model(candidate_doublets)
     Q = model_q.to_qubo()
     if dump_qubo:
-            prefix = f'evt{event}-ds{ds}-'
-            with open(path_join(output_path, prefix + 'qubo.pickle'), 'wb') as f:
-                pickle.dump(Q, f)
+        prefix = f"evt{event}-ds{ds}-"
+        with open(path_join(output_path, prefix + "qubo.pickle"), "wb") as f:
+            pickle.dump(Q, f)
     t4 = time.time()
 
     # Step 5: Solve QUBO (no pickle I/O)
     seed = random.randint(0, 1 << 30)
-    solver_config['seed'] = seed
+    solver_config["seed"] = seed
 
-    if solver == 'neal':
+    if solver == "neal":
         response = solve_neal(Q, **solver_config)
-    elif solver == 'qbsolv':
+    elif solver == "qbsolv":
         response = solve_qbsolv(Q, **solver_config)
-    elif solver == 'dwave':
+    elif solver == "dwave":
         response = solve_dwave(Q, **solver_config)
     else:
         raise ValueError("unknown solver")
@@ -330,7 +358,7 @@ def run_one(event, ds, model,dump_qubo = False,plot_tracks = False,save_doublets
     t5 = time.time()
 
     # Post-processing
-    final_doublets, final_tracks = process_response(model_q,response)
+    final_doublets, final_tracks = process_response(model_q, response)
     if plot_tracks:
         plotting.iplot_results_tracks(dw, final_tracks)
     if save_doublets:
@@ -339,9 +367,12 @@ def run_one(event, ds, model,dump_qubo = False,plot_tracks = False,save_doublets
         final_doublets_df.to_csv(output_path, index=False)
 
     p, r, missing = dw.compute_score(final_doublets)
-    trackml,track_purity,track_precision,prefect_ratio,real_ratio = dw.compute_trackml_score(final_tracks,cut_layer=False)
+    trackml, track_purity, track_precision, prefect_ratio, real_ratio = (
+        dw.compute_trackml_score(final_tracks, cut_layer=False)
+    )
+
     energy = response.record.energy[0]
-    
+
     return {
         "event": event,
         "ds": ds,
@@ -350,15 +381,15 @@ def run_one(event, ds, model,dump_qubo = False,plot_tracks = False,save_doublets
         "ml_time": round(t3 - t2, 2),
         "qubo_time": round(t4 - t3, 2),
         "solve_time": round(t5 - t4, 2),
-        "miss":len(missing),
+        "miss": len(missing),
         "doublets_precision": p,
         "doublets_recall": r,
         "trackml": trackml,
         "n_final_tracks": len(final_tracks),
-        "track_precision":track_precision,
-        "track_purity":track_purity,
-        "prefect_ratio":prefect_ratio,
-        "real_ratio":real_ratio,
+        "track_precision": track_precision,
+        "track_purity": track_purity,
+        "prefect_ratio": prefect_ratio,
+        "real_ratio": real_ratio,
     }
 
 
@@ -376,7 +407,14 @@ if __name__ == "__main__":
     for event in events:
         for ds in dss:
             print(f"\n===> EVENT {event}, DS {ds}")
-            report = run_one(event, ds, model,dump_qubo=False,plot_tracks = False,save_doublets=False)
+            report = run_one(
+                event,
+                ds,
+                model,
+                dump_qubo=False,
+                plot_tracks=False,
+                save_doublets=False,
+            )
             results.append(report)
 
     df = pd.DataFrame(results)
