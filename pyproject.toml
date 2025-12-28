@@ -1,0 +1,29 @@
+[project]
+name = "ml-prune-qubo"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.9,<3.10"
+dependencies = [
+    "click>=8.1.8",
+    "dwave-neal>=0.5.9",
+    "dwave-qbsolv>=0.3.4",
+    "joblib>=1.5.3",
+    "jsonschema>=4.25.1",
+    "matplotlib>=3.9.4",
+    "numba>=0.60.0",
+    "numpy>=1.26.4",
+    "pandas>=2.3.3",
+    "plotly>=6.5.0",
+    "scikit-learn>=1.6.1",
+    "trackml",
+    "xgboost>=2.1.4",
+]
+
+[tool.uv.sources]
+trackml = { git = "https://github.com/LAL/trackml-library" }
+
+[dependency-groups]
+dev = [
+    "ipykernel>=6.31.0",
+]
