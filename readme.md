@@ -1,4 +1,4 @@
-# ML prune qubo
+# ML-QTrack
 
 ## track_ml
 
