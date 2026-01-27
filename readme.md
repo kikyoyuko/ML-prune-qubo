@@ -2,7 +2,7 @@
 
 ## track_ml
 
-实验用到的数据是track_ml数据集，下载地址是：[TrackML Particle Tracking Challenge | Kaggle](https://www.kaggle.com/competitions/trackml-particle-identification/data)，可以下载train_sample.zip，其中包含100个event。这里将下载的数据放进train_100_events文件夹。关于qubo建模的代码主要来源是[heoqpr](https://github.com/derlin/hepqpr-qallse)
+实验用到的数据是track_ml数据集，下载地址是：[TrackML Particle Tracking Challenge | Kaggle](https://www.kaggle.com/competitions/trackml-particle-identification/data)，可以下载train_sample.zip，其中包含100个event。这里将下载的数据放进train_100_events文件夹。关于qubo建模的代码主要来源是[hepqpr](https://github.com/derlin/hepqpr-qallse)在原代码的基础上做了一定的程序优化。
 
 ## 1-pt_dataset
 
